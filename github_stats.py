@@ -179,12 +179,13 @@ class Queries(object):
         """
         :return: GraphQL query with overview of user repositories
         """
+        # Smaller pages reduce the cost of nested language lookups.
         return f"""{{
   viewer {{
     login,
     name,
     repositories(
-        first: 100,
+        first: 25,
         orderBy: {{
             field: UPDATED_AT,
             direction: DESC
@@ -214,7 +215,7 @@ class Queries(object):
       }}
     }}
     repositoriesContributedTo(
-        first: 100,
+        first: 25,
         includeUserRepositories: false,
         orderBy: {{
             field: UPDATED_AT,
