@@ -71,6 +71,50 @@ async def _run_immediately(func, *args, **kwargs):
 
 
 class StatsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_repository_stats_fetch_smaller_pages_until_exhausted(self):
+        stats = Stats("octocat", "token", None)
+
+        def page(name, stars, cursor, has_next_page):
+            return {
+                "data": {
+                    "viewer": {
+                        "login": "octocat",
+                        "name": "Octocat",
+                        "repositories": {
+                            "pageInfo": {
+                                "endCursor": cursor,
+                                "hasNextPage": has_next_page,
+                            },
+                            "nodes": [
+                                {
+                                    "nameWithOwner": name,
+                                    "stargazers": {"totalCount": stars},
+                                    "forkCount": 0,
+                                    "languages": {"edges": []},
+                                }
+                            ],
+                        },
+                        "repositoriesContributedTo": {
+                            "pageInfo": {"endCursor": None, "hasNextPage": False},
+                            "nodes": [],
+                        },
+                    }
+                }
+            }
+
+        pages = [
+            page("octocat/first", 3, "next-owned", True),
+            page("octocat/second", 5, "last-owned", False),
+        ]
+        with mock.patch.object(stats.queries, "query", side_effect=pages) as query:
+            self.assertEqual(await stats.stargazers, 8)
+            self.assertEqual(await stats.repos, {"octocat/first", "octocat/second"})
+
+        first_query, second_query = [call.args[0] for call in query.await_args_list]
+        self.assertEqual(first_query.count("first: 25"), 2)
+        self.assertEqual(second_query.count("first: 25"), 2)
+        self.assertIn('after: "next-owned"', second_query)
+
     async def test_fetch_lines_changed_uses_cached_login_when_username_missing(self):
         stats = Stats(None, "token", None)
         stats._login = "octocat"
